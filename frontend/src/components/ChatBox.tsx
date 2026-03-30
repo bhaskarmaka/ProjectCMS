@@ -23,7 +23,7 @@ interface ChatBoxProps {
 
 let socket: Socket | null = null;
 
-const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
+const ChatBox = ({ complaintId, senderRole }: ChatBoxProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -34,22 +34,25 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
   useEffect(() => {
     if (!isOpen) return;
 
-    // 1️⃣ Load existing messages
+    // 🔥 Load messages
     API.get(`/api/messages/${complaintId}`).then((res) => {
       setMessages(res.data);
     });
 
-    // 2️⃣ Init socket once
+    // 🔥 Init socket only once
     if (!socket) {
       socket = io("http://localhost:5000", {
         withCredentials: true,
       });
     }
 
-    // 3️⃣ Join complaint room
+    // 🔥 Join room
     socket.emit("joinComplaint", complaintId);
 
-    // 4️⃣ Receive realtime messages
+    // 🔥 Clean previous listener (VERY IMPORTANT)
+    socket.off("receiveMessage");
+
+    // 🔥 Listen realtime
     socket.on("receiveMessage", (msg: ChatMessage) => {
       if (msg.complaintId === complaintId) {
         setMessages((prev) => [...prev, msg]);
@@ -57,6 +60,7 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
     });
 
     return () => {
+      socket?.emit("leaveComplaint", complaintId);
       socket?.off("receiveMessage");
     };
   }, [isOpen, complaintId]);
@@ -72,18 +76,17 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
   const sendMessage = async () => {
     if (!text.trim()) return;
 
-    const payload = {
-      complaintId,
-      text,
-    };
+    try {
+      await API.post("/api/messages", {
+        complaintId,
+        text,
+      });
 
-    // 1️⃣ Save to DB
-    const res = await API.post("/api/messages", payload);
-
-    // 2️⃣ Emit realtime event
-    socket?.emit("sendMessage", res.data);
-
-    setText("");
+      // ❌ DO NOT EMIT HERE (backend already emits)
+      setText("");
+    } catch (err) {
+      console.error("Send failed", err);
+    }
   };
 
   /* ================= UI ================= */
@@ -121,6 +124,7 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
                 <span className="text-[10px] text-muted-foreground mb-1 px-1">
                   {m.senderName}
                 </span>
+
                 <div
                   className={cn(
                     "px-3 py-2 rounded-xl text-sm max-w-[80%]",
@@ -133,6 +137,7 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
                 </div>
               </div>
             ))}
+
             <div ref={bottomRef} />
           </div>
 
@@ -145,6 +150,7 @@ const ChatBox = ({ complaintId, senderRole, senderName }: ChatBoxProps) => {
               onKeyDown={(e) => e.key === "Enter" && sendMessage()}
               className="h-8 text-sm bg-secondary/30 border-border/30 rounded-lg"
             />
+
             <Button
               size="sm"
               onClick={sendMessage}

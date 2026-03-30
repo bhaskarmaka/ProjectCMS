@@ -8,12 +8,6 @@ const messageSchema = new mongoose.Schema(
       required: true
     },
 
-    senderId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true
-    },
-
     senderRole: {
       type: String,
       enum: ["user", "agent", "admin"],
@@ -25,7 +19,7 @@ const messageSchema = new mongoose.Schema(
       required: true
     },
 
-    content: {
+    text: {
       type: String,
       required: true
     }

@@ -23,7 +23,7 @@ router.get("/:complaintId", authMiddleware, async (req, res) => {
 /**
  * POST new message (USER / AGENT / ADMIN)
  * ✔ Saves to DB
- * ✔ Emits via Socket.IO
+ * ✔ Emits via Socket.IO (REALTIME)
  */
 router.post("/", authMiddleware, async (req, res) => {
   try {
@@ -36,21 +36,22 @@ router.post("/", authMiddleware, async (req, res) => {
     const message = new Message({
       complaintId,
       text,
-      senderRole: req.user.role,   // from JWT
-      senderName: req.user.name    // from JWT
+      senderRole: req.user.role,
+      senderName: req.user.name
     });
 
     await message.save();
 
-    // 🔥 REAL-TIME EMIT
+    // 🔥 REAL-TIME EMIT (FIXED EVENT NAME)
     const io = req.app.get("io");
+
     if (io) {
-      io.to(`complaint_${complaintId}`).emit("newMessage", message);
+      io.to(`complaint_${complaintId}`).emit("receiveMessage", message);
     }
 
     res.status(201).json(message);
   } catch (err) {
-    console.error(err);
+    console.error("Message error:", err);
     res.status(500).json("Message save failed");
   }
 });
